@@ -61,7 +61,7 @@ That's it. The Lovelace element is served and registered by the integration, so 
 
 ## Configuration
 
-There is one setting: which Reolink config entries this integration pulls cameras from. Find it under **Settings → Devices & Services → Reolink Talk → Configure**. It uses all of them by default, so this only matters if you run more than one Home Hub or NVR and want to limit which ones get talk entities.
+Find the settings under **Settings → Devices & Services → Reolink Talk → Configure**. By default **Include new Reolink cameras automatically** is on: every Reolink config entry is used, and when you add a camera to the official Reolink integration (or pair a new one to your Home Hub) Reolink Talk reloads itself and creates its entity within a minute or so, no restart needed. Turn it off only if you run more than one Home Hub or NVR and want to limit which ones get talk entities; then pick them in the list.
 
 ## Usage
 

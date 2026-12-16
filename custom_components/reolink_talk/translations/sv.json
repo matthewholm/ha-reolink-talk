@@ -1,0 +1,19 @@
+{
+  "config": {
+    "abort": {
+      "single_instance_allowed": "Reolink Talk är redan konfigurerat."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Reolink Talk",
+        "data": {
+          "auto_include_new": "Ta med nya Reolink kameror automatiskt",
+          "reolink_entry_ids": "Reolink poster att använda (bara när automatiskt är av)",
+          "channel": "Reservkanal"
+        }
+      }
+    }
+  }
+}

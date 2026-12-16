@@ -3,10 +3,24 @@ from __future__ import annotations
 import logging
 
 from homeassistant.components.http import StaticPathConfig
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from datetime import timedelta
 
-from .const import CONF_CHANNEL, CONF_REOLINK_ENTRY_IDS, DEFAULT_CHANNEL, DOMAIN
+from homeassistant.config_entries import (
+    SIGNAL_CONFIG_ENTRY_CHANGED,
+    ConfigEntry,
+    ConfigEntryChange,
+    ConfigEntryState,
+)
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.event import async_call_later, async_track_time_interval
+
+from .const import (
+    DOMAIN,
+    RELOAD_DEBOUNCE_SECONDS,
+    RESCAN_INTERVAL_MINUTES,
+)
+from .discovery import camera_signature, resolve_reolink_entry_ids
 from .talk_live_view import async_register_views
 
 _LOGGER = logging.getLogger(__name__)
@@ -73,20 +87,7 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    # Default options: all current Reolink config entries, channel 0.
-    if not entry.options:
-        reolink_entry_ids = [e.entry_id for e in hass.config_entries.async_entries("reolink")]
-        hass.config_entries.async_update_entry(
-            entry,
-            options={
-                CONF_REOLINK_ENTRY_IDS: reolink_entry_ids,
-                CONF_CHANNEL: DEFAULT_CHANNEL,
-            },
-        )
-    else:
-        reolink_entry_ids = entry.options.get(CONF_REOLINK_ENTRY_IDS) or [
-            e.entry_id for e in hass.config_entries.async_entries("reolink")
-        ]
+    reolink_entry_ids = resolve_reolink_entry_ids(hass, dict(entry.options))
 
     # Let talk_live_view discover cameras/channels from these same Reolink
     # entries (instead of a hardcoded host/channel map that would need
@@ -96,7 +97,74 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await _async_register_frontend(hass)
     async_register_views(hass)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    _async_watch_for_new_cameras(hass, entry, reolink_entry_ids)
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
+
+
+async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+@callback
+def _async_watch_for_new_cameras(
+    hass: HomeAssistant, entry: ConfigEntry, used_entry_ids: list[str]
+) -> None:
+    """Reload this integration when the set of Reolink cameras changes.
+
+    Entities are created once at setup, so without this a camera added
+    later (a new Reolink config entry, or a new channel on a hub) only
+    showed up after a full Home Assistant restart.
+    """
+    baseline_ids = set(used_entry_ids)
+    baseline_sig = camera_signature(hass, used_entry_ids)
+    pending: dict[str, object] = {"cancel": None}
+
+    def _changed() -> bool:
+        current_ids = resolve_reolink_entry_ids(hass, dict(entry.options))
+        if set(current_ids) != baseline_ids:
+            return True
+        return camera_signature(hass, current_ids) != baseline_sig
+
+    async def _do_reload(_now=None) -> None:
+        pending["cancel"] = None
+        if entry.state is not ConfigEntryState.LOADED or not _changed():
+            return
+        _LOGGER.info("Reolink cameras changed, reloading Reolink Talk to pick them up")
+        await hass.config_entries.async_reload(entry.entry_id)
+
+    @callback
+    def _schedule_reload() -> None:
+        if pending["cancel"] is not None:
+            pending["cancel"]()
+        pending["cancel"] = async_call_later(hass, RELOAD_DEBOUNCE_SECONDS, _do_reload)
+
+    @callback
+    def _on_entry_changed(change: ConfigEntryChange, changed: ConfigEntry) -> None:
+        if changed.domain != "reolink":
+            return
+        if change is ConfigEntryChange.UPDATED and changed.state is not ConfigEntryState.LOADED:
+            return
+        _schedule_reload()
+
+    @callback
+    def _periodic(_now) -> None:
+        if _changed():
+            _schedule_reload()
+
+    @callback
+    def _cancel_pending() -> None:
+        if pending["cancel"] is not None:
+            pending["cancel"]()
+
+    entry.async_on_unload(
+        async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, _on_entry_changed)
+    )
+    entry.async_on_unload(
+        async_track_time_interval(hass, _periodic, timedelta(minutes=RESCAN_INTERVAL_MINUTES))
+    )
+    entry.async_on_unload(_cancel_pending)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

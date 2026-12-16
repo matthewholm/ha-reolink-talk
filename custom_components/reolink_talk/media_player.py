@@ -15,7 +15,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import CONF_CHANNEL, CONF_REOLINK_ENTRY_IDS, DEFAULT_CHANNEL, DOMAIN
+from .const import CONF_CHANNEL, DEFAULT_CHANNEL, DOMAIN
+from .discovery import resolve_reolink_entry_ids
 from .talk import ffmpeg_to_pcm_s16le, fetch_bytes, ima_adpcm_encode_dvi_blocks, parse_talk_ability, talk_playback
 
 _LOGGER = logging.getLogger(__name__)
@@ -37,9 +38,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     from homeassistant.helpers.aiohttp_client import async_get_clientsession
     from reolink_aio.api import Host
 
-    reolink_entry_ids: list[str] = entry.options.get(CONF_REOLINK_ENTRY_IDS, [])
-    if not reolink_entry_ids:
-        reolink_entry_ids = [e.entry_id for e in hass.config_entries.async_entries("reolink")]
+    reolink_entry_ids = resolve_reolink_entry_ids(hass, dict(entry.options))
     default_channel: int = int(entry.options.get(CONF_CHANNEL, DEFAULT_CHANNEL))
     reolink_entries = {e.entry_id: e for e in hass.config_entries.async_entries("reolink")}
     entities: list[ReolinkTalkPlayer] = []

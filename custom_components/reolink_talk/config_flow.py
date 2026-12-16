@@ -6,7 +6,14 @@ from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
-from .const import CONF_CHANNEL, CONF_REOLINK_ENTRY_IDS, DEFAULT_CHANNEL, DOMAIN
+from .const import (
+    CONF_AUTO_INCLUDE,
+    CONF_CHANNEL,
+    CONF_REOLINK_ENTRY_IDS,
+    DEFAULT_AUTO_INCLUDE,
+    DEFAULT_CHANNEL,
+    DOMAIN,
+)
 
 
 class ReolinkTalkConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -37,13 +44,20 @@ class ReolinkTalkOptionsFlowHandler(config_entries.OptionsFlow):
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
 
+        opts = self._config_entry.options
         schema = vol.Schema(
             {
                 vol.Optional(
+                    CONF_AUTO_INCLUDE,
+                    default=opts.get(CONF_AUTO_INCLUDE, DEFAULT_AUTO_INCLUDE),
+                ): selector.BooleanSelector(),
+                vol.Optional(
                     CONF_REOLINK_ENTRY_IDS,
-                    default=self._config_entry.options.get(
-                        CONF_REOLINK_ENTRY_IDS, list(entry_map.keys())
-                    ),
+                    default=[
+                        eid
+                        for eid in opts.get(CONF_REOLINK_ENTRY_IDS, list(entry_map))
+                        if eid in entry_map
+                    ],
                 ): selector.SelectSelector(
                     selector.SelectSelectorConfig(
                         options=[

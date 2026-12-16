@@ -1,0 +1,19 @@
+{
+  "config": {
+    "abort": {
+      "single_instance_allowed": "Reolink Talk is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Reolink Talk",
+        "data": {
+          "auto_include_new": "Include new Reolink cameras automatically",
+          "reolink_entry_ids": "Reolink entries to use (only when automatic is off)",
+          "channel": "Fallback channel"
+        }
+      }
+    }
+  }
+}
