@@ -1,5 +1,11 @@
 {
   "config": {
+    "step": {
+      "user": {
+        "title": "Reolink Talk",
+        "description": "Talk through your Reolink cameras. Cameras are taken from the Reolink integration."
+      }
+    },
     "abort": {
       "single_instance_allowed": "Reolink Talk is already set up."
     }
