@@ -1,5 +1,11 @@
 {
   "config": {
+    "step": {
+      "user": {
+        "title": "Reolink Talk",
+        "description": "Prata genom dina Reolink kameror. Kamerorna hämtas från Reolink integrationen."
+      }
+    },
     "abort": {
       "single_instance_allowed": "Reolink Talk är redan konfigurerat."
     }
